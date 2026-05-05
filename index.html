@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Data Pipeline</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0A0E14;
+            --bg-surface: #141921;
+            --bg-elevated: #1C2128;
+            --border: #2D3748;
+            --border-active: #00FFF2;
+            --text-primary: #E2E8F0;
+            --text-secondary: #94A3B8;
+            --text-tertiary: #64748B;
+            --accent-cyan: #00FFF2;
+            --accent-purple: #B794F6;
+            --accent-green: #00FF94;
+            --accent-orange: #FF9E64;
+            --accent-blue: #7DD3FC;
+            --shadow-glow: 0 0 20px rgba(0, 255, 242, 0.3);
+            --shadow-glow-purple: 0 0 25px rgba(183, 148, 246, 0.4);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            min-height: 100vh;
+            background-image:
+                radial-gradient(circle at 20% 30%, rgba(0, 255, 242, 0.05) 0%, transparent 40%),
+                radial-gradient(circle at 80% 70%, rgba(183, 148, 246, 0.05) 0%, transparent 40%);
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 60px 40px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 80px;
+            position: relative;
+        }
+
+        h1 {
+            font-size: 64px;
+            font-weight: 800;
+            letter-spacing: -2px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+        }
+
+        .subtitle {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 14px;
+            color: var(--text-secondary);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .node-tool {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            color: var(--accent-cyan);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 12px;
+            padding: 6px 12px;
+            background: rgba(0, 255, 242, 0.1);
+            border-radius: 6px;
+            display: inline-block;
+        }
+
+        .pipeline-canvas {
+            position: relative;
+            min-height: 800px;
+            padding: 80px 0;
+        }
+
+        /* Connecting lines between nodes */
+        .connection-line {
+            position: absolute;
+            height: 3px;
+            background: var(--border);
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: -1;
+        }
+
+        .connection-line-1 {
+            left: 310px;
+            width: 170px;
+        }
+
+        .connection-line-2 {
+            left: 790px;
+            width: 170px;
+        }
+
+        /* Node styling */
+        .node {
+            position: relative;
+            width: 280px;
+            background: var(--bg-surface);
+            border: 2px solid var(--border);
+            border-radius: 16px;
+            padding: 28px;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 1;
+            cursor: pointer;
+        }
+
+        .node:hover {
+            border-color: var(--accent-cyan);
+            box-shadow: var(--shadow-glow);
+            transform: translateY(-4px);
+        }
+
+        .node.active {
+            border-color: var(--accent-cyan);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .node.completed {
+            border-color: var(--accent-green);
+            opacity: 0.7;
+        }
+
+        .node.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .node-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .node-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+
+        .node-title {
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .node-content {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        /* Node specific styling */
+        #node-csv {
+            position: absolute;
+            left: 30px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        #node-csv .node-icon {
+            background: linear-gradient(135deg, #334155, #475569);
+        }
+
+        #node-ai {
+            position: absolute;
+            left: 490px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 290px;
+            background: var(--bg-elevated);
+            border: 3px solid var(--accent-purple);
+            box-shadow: var(--shadow-glow-purple);
+        }
+
+        #node-ai .node-icon {
+            background: linear-gradient(135deg, #7C3AED, #A78BFA);
+        }
+
+        #node-ai .neural-viz {
+            margin-top: 20px;
+            height: 120px;
+            position: relative;
+        }
+
+        .neural-line {
+            position: absolute;
+            height: 2px;
+            background: var(--border);
+            transform-origin: left center;
+            transition: all 0.6s ease;
+        }
+
+        .neural-line.active {
+            background: var(--accent-purple);
+            box-shadow: 0 0 8px var(--accent-purple);
+        }
+
+        .neural-node {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--border);
+            transition: all 0.6s ease;
+        }
+
+        .neural-node.active {
+            background: var(--accent-purple);
+            box-shadow: 0 0 12px var(--accent-purple);
+            transform: scale(1.3);
+        }
+
+        #node-broadcast {
+            position: absolute;
+            left: 970px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        #node-broadcast .node-icon {
+            background: linear-gradient(135deg, #F59E0B, #FBBF24);
+        }
+
+        .ticket-connector {
+            position: absolute;
+            width: 2px;
+            background: var(--border);
+            opacity: 0;
+            transition: opacity 0.6s ease;
+            z-index: 0;
+        }
+
+        .ticket-connector.show {
+            opacity: 1;
+        }
+
+        /* Data packets */
+        .data-packet {
+            position: absolute;
+            padding: 20px;
+            border-radius: 12px;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 10;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .packet-csv {
+            background: var(--bg-surface);
+            border: 2px solid var(--accent-cyan);
+            width: 260px;
+            box-shadow: 0 20px 40px rgba(0, 255, 242, 0.15);
+        }
+
+        .packet-enriched {
+            background: var(--bg-elevated);
+            border: 2px solid var(--accent-purple);
+            width: 280px;
+            box-shadow: 0 20px 40px rgba(183, 148, 246, 0.3);
+        }
+
+        .packet-header {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--accent-cyan);
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .packet-content {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            line-height: 1.8;
+            color: var(--text-secondary);
+        }
+
+        .csv-header {
+            color: var(--text-primary);
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .json-key {
+            color: var(--accent-purple);
+        }
+
+        .json-val {
+            color: var(--accent-blue);
+        }
+
+        .status-roadmap {
+            color: var(--accent-green);
+            font-weight: 600;
+        }
+
+        .status-deferred {
+            color: var(--accent-orange);
+            font-weight: 600;
+        }
+
+        /* Tickets */
+        .ticket {
+            position: absolute;
+            width: 280px;
+            background: var(--bg-surface);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .ticket-accent {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 5px;
+            height: 100%;
+            border-radius: 12px 0 0 12px;
+        }
+
+        .ticket-id {
+            font-weight: 700;
+            font-size: 16px;
+            margin-bottom: 8px;
+        }
+
+        .ticket-desc {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+        }
+
+        .ticket-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-badge-green {
+            background: rgba(0, 255, 148, 0.15);
+            color: var(--accent-green);
+        }
+
+        .status-badge-orange {
+            background: rgba(255, 158, 100, 0.15);
+            color: var(--accent-orange);
+        }
+
+        .status-badge-blue {
+            background: rgba(125, 211, 252, 0.15);
+            color: var(--accent-blue);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        /* Control button */
+        .control-btn {
+            position: fixed;
+            bottom: 40px;
+            right: 40px;
+            width: 72px;
+            height: 72px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            border: none;
+            color: var(--bg-primary);
+            font-size: 32px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 10px 30px rgba(0, 255, 242, 0.4);
+            transition: all 0.3s ease;
+            z-index: 100;
+        }
+
+        .control-btn:hover {
+            transform: scale(1.1) rotate(90deg);
+            box-shadow: 0 15px 40px rgba(0, 255, 242, 0.6);
+        }
+
+        .control-btn:active {
+            transform: scale(0.95) rotate(90deg);
+        }
+
+        /* Instructions */
+        .instructions {
+            position: fixed;
+            bottom: 40px;
+            left: 40px;
+            background: var(--bg-surface);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 28px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 13px;
+            color: var(--text-secondary);
+            z-index: 100;
+            transition: all 0.3s ease;
+        }
+
+        .instructions strong {
+            color: var(--accent-cyan);
+            font-weight: 600;
+        }
+
+        .instructions.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Animation classes */
+        .animate-in {
+            opacity: 1 !important;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(3);
+                opacity: 0;
+            }
+        }
+
+        .broadcast-ring {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--accent-cyan);
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .broadcast-ring.active {
+            animation: pulse-ring 1.2s ease-out;
+        }
+
+        /* Row animations */
+        .csv-row {
+            opacity: 0;
+            transform: translateX(-8px);
+            transition: all 0.4s ease;
+        }
+
+        .csv-row.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>L6 agent</h1>
+            <p class="subtitle">AI automated process to summarize and update Feature requests</p>
+        </header>
+
+        <div class="pipeline-canvas">
+            <!-- Connection lines between nodes -->
+            <div class="connection-line connection-line-1"></div>
+            <div class="connection-line connection-line-2"></div>
+
+            <!-- Node 1: CSV Extract -->
+            <div id="node-csv" class="node">
+                <div class="node-tool">JavaScript</div>
+                <div class="node-header">
+                    <div class="node-icon">📊</div>
+                    <div class="node-title">Extract</div>
+                </div>
+                <div class="node-content">
+                    <div class="csv-header">id, message, status</div>
+                    <div class="csv-row" data-delay="0">123, SLA request, waiting</div>
+                    <div class="csv-row" data-delay="100">456, auto rules, waiting</div>
+                    <div class="csv-row" data-delay="200">789, reporting, waiting</div>
+                </div>
+            </div>
+
+            <!-- Node 2: AI Intelligence -->
+            <div id="node-ai" class="node disabled">
+                <div class="node-tool">Notebook LM</div>
+                <div class="node-header">
+                    <div class="node-icon">⚡</div>
+                    <div class="node-title">Intelligence</div>
+                </div>
+                <div class="neural-viz">
+                    <div class="neural-node" style="left: 20px; top: 20px;"></div>
+                    <div class="neural-node" style="left: 20px; top: 90px;"></div>
+                    <div class="neural-node" style="left: 100px; top: 10px;"></div>
+                    <div class="neural-node" style="left: 100px; top: 60px;"></div>
+                    <div class="neural-node" style="left: 180px; top: 45px;"></div>
+                </div>
+                <p style="font-size: 11px; color: var(--text-tertiary); margin-top: 16px; text-align: center;">
+                    Summarize & Categorize
+                </p>
+            </div>
+
+            <!-- Node 3: Broadcast -->
+            <div id="node-broadcast" class="node disabled">
+                <div class="node-tool">Playwright</div>
+                <div class="node-header">
+                    <div class="node-icon">📡</div>
+                    <div class="node-title">Broadcast</div>
+                </div>
+                <div class="node-content">
+                    Update ticket status
+                </div>
+                <div class="broadcast-ring"></div>
+            </div>
+
+            <!-- Data Packets -->
+            <div id="packet-payload" class="data-packet packet-csv">
+                <div class="packet-header">payload.csv</div>
+                <div class="packet-content">
+                    <div class="csv-header">id, message, status</div>
+                    123, SLA request, waiting<br>
+                    456, auto rules, waiting<br>
+                    789, reporting, waiting
+                </div>
+            </div>
+
+            <div id="packet-enriched" class="data-packet packet-enriched">
+                <div class="packet-header" style="color: var(--accent-purple)">enriched.csv</div>
+                <div class="packet-content">
+                    <div class="csv-header">id, summary, status</div>
+                    123, SLA request, <span class="status-roadmap">roadmap</span><br>
+                    456, auto rules, <span class="status-deferred">deferred</span><br>
+                    789, reporting, <span class="status-roadmap">resolved</span>
+                </div>
+            </div>
+
+            <!-- Ticket Connectors -->
+            <div id="connector-1" class="ticket-connector"></div>
+            <div id="connector-2" class="ticket-connector"></div>
+            <div id="connector-3" class="ticket-connector"></div>
+
+            <!-- Tickets -->
+            <div id="ticket-1" class="ticket">
+                <div class="ticket-accent" style="background: var(--accent-green);"></div>
+                <div class="ticket-id">Ticket #123</div>
+                <div class="ticket-desc">SLA workflow</div>
+                <div class="ticket-status status-badge-green">
+                    <span class="status-dot"></span>
+                    On roadmap
+                </div>
+            </div>
+
+            <div id="ticket-2" class="ticket">
+                <div class="ticket-accent" style="background: var(--accent-orange);"></div>
+                <div class="ticket-id">Ticket #456</div>
+                <div class="ticket-desc">Automation rules</div>
+                <div class="ticket-status status-badge-orange">
+                    <span class="status-dot"></span>
+                    Deferred
+                </div>
+            </div>
+
+            <div id="ticket-3" class="ticket">
+                <div class="ticket-accent" style="background: var(--accent-blue);"></div>
+                <div class="ticket-id">Ticket #789</div>
+                <div class="ticket-desc">Reporting export</div>
+                <div class="ticket-status status-badge-blue">
+                    <span class="status-dot"></span>
+                    Resolved
+                </div>
+            </div>
+        </div>
+
+        <div class="instructions" id="instructions">
+            <strong>CLICK</strong> nodes in sequence to see data flow
+        </div>
+
+        <button class="control-btn" id="resetBtn" title="Reset Animation" style="display: none;">↻</button>
+    </div>
+
+    <script>
+        const resetBtn = document.getElementById('resetBtn');
+        const instructions = document.getElementById('instructions');
+        let currentPhase = 0;
+        let isAnimating = false;
+
+        // Node click handlers
+        document.getElementById('node-csv').addEventListener('click', () => {
+            if (currentPhase === 0 && !isAnimating) handleExtractClick();
+        });
+
+        document.getElementById('node-ai').addEventListener('click', () => {
+            if (currentPhase === 1 && !isAnimating) handleAIClick();
+        });
+
+        document.getElementById('node-broadcast').addEventListener('click', () => {
+            if (currentPhase === 2 && !isAnimating) handleBroadcastClick();
+        });
+
+        resetBtn.addEventListener('click', resetAnimation);
+
+        async function handleExtractClick() {
+            isAnimating = true;
+
+            // Show CSV rows
+            const rows = document.querySelectorAll('.csv-row');
+            for (const row of rows) {
+                await sleep(parseInt(row.dataset.delay));
+                row.classList.add('show');
+            }
+
+            await sleep(400);
+
+            // Send payload.csv to AI node
+            const csvNode = document.getElementById('node-csv');
+            const aiNode = document.getElementById('node-ai');
+            const csvRect = csvNode.getBoundingClientRect();
+            const aiRect = aiNode.getBoundingClientRect();
+            const canvasRect = document.querySelector('.pipeline-canvas').getBoundingClientRect();
+
+            const startX = csvRect.right - canvasRect.left;
+            const startY = csvRect.top + csvRect.height / 2 - canvasRect.top;
+            const endX = aiRect.left + aiRect.width / 2 - canvasRect.left;
+            const endY = aiRect.top + aiRect.height / 2 - canvasRect.top;
+
+            document.getElementById('node-csv').classList.add('active');
+            await animatePacket('packet-payload',
+                { left: startX + 'px', top: startY + 'px' },
+                { left: endX + 'px', top: endY + 'px' }
+            );
+
+            await sleep(400);
+            document.getElementById('packet-payload').style.opacity = '0';
+
+            // Mark extract as completed, enable AI
+            document.getElementById('node-csv').classList.remove('active');
+            document.getElementById('node-csv').classList.add('completed');
+            document.getElementById('node-ai').classList.remove('disabled');
+            document.getElementById('node-ai').classList.add('active');
+
+            currentPhase = 1;
+            isAnimating = false;
+        }
+
+        async function handleAIClick() {
+            isAnimating = true;
+
+            // AI processing
+            await animateNeuralNetwork();
+            await sleep(600);
+
+            // Send enriched data to Broadcast node
+            const aiNode = document.getElementById('node-ai');
+            const broadcastNode = document.getElementById('node-broadcast');
+            const aiRect = aiNode.getBoundingClientRect();
+            const broadcastRect = broadcastNode.getBoundingClientRect();
+            const canvasRect = document.querySelector('.pipeline-canvas').getBoundingClientRect();
+
+            const startX = aiRect.right - canvasRect.left;
+            const startY = aiRect.top + aiRect.height / 2 - canvasRect.top;
+            const endX = broadcastRect.left + broadcastRect.width / 2 - canvasRect.left;
+            const endY = broadcastRect.top + broadcastRect.height / 2 - canvasRect.top;
+
+            await animatePacket('packet-enriched',
+                { left: startX + 'px', top: startY + 'px' },
+                { left: endX + 'px', top: endY + 'px' }
+            );
+
+            await sleep(500);
+            document.getElementById('packet-enriched').style.opacity = '0';
+
+            // Mark AI as completed, enable Broadcast
+            document.getElementById('node-ai').classList.remove('active');
+            document.getElementById('node-ai').classList.add('completed');
+            document.getElementById('node-broadcast').classList.remove('disabled');
+            document.getElementById('node-broadcast').classList.add('active');
+
+            currentPhase = 2;
+            isAnimating = false;
+        }
+
+        async function handleBroadcastClick() {
+            isAnimating = true;
+
+            // Get broadcast node position
+            const broadcastNode = document.getElementById('node-broadcast');
+            const broadcastRect = broadcastNode.getBoundingClientRect();
+            const canvasRect = document.querySelector('.pipeline-canvas').getBoundingClientRect();
+
+            const centerX = broadcastRect.left + broadcastRect.width / 2 - canvasRect.left;
+            const centerY = broadcastRect.top + broadcastRect.height / 2 - canvasRect.top;
+
+            // Position tickets relative to broadcast node
+            const ticket1 = document.getElementById('ticket-1');
+            const ticket2 = document.getElementById('ticket-2');
+            const ticket3 = document.getElementById('ticket-3');
+
+            // Ticket 1: Top-left (above and to the left of broadcast)
+            const ticket1Left = centerX - 180; // Further left
+            const ticket1Top = centerY - broadcastRect.height / 2 - 40 - 120; // More gap up
+            ticket1.style.left = ticket1Left + 'px';
+            ticket1.style.top = ticket1Top + 'px';
+
+            // Ticket 2: Right (to the right of broadcast, moved up)
+            const ticket2Left = centerX + broadcastRect.width / 2 + 30;
+            const ticket2Top = centerY - 60; // Moved up
+            ticket2.style.left = ticket2Left + 'px';
+            ticket2.style.top = ticket2Top + 'px';
+
+            // Ticket 3: Bottom-left (directly below broadcast, slightly left)
+            const ticket3Left = centerX - 180;
+            const ticket3Top = centerY + broadcastRect.height / 2 + 40;
+            ticket3.style.left = ticket3Left + 'px';
+            ticket3.style.top = ticket3Top + 'px';
+
+            // Position connectors
+            positionConnector('connector-1', centerX, centerY, ticket1Left + 140, ticket1Top + 100);
+            positionConnector('connector-2', centerX, centerY, ticket2Left, ticket2Top + 50);
+            positionConnector('connector-3', centerX, centerY, ticket3Left + 140, ticket3Top);
+
+            // Broadcast pulse
+            document.querySelector('.broadcast-ring').classList.add('active');
+            await sleep(400);
+
+            // Show connectors
+            document.querySelectorAll('.ticket-connector').forEach(c => c.classList.add('show'));
+
+            // Fan out tickets
+            await Promise.all([
+                animateTicket('ticket-1'),
+                animateTicket('ticket-2', 100),
+                animateTicket('ticket-3', 200)
+            ]);
+
+            document.getElementById('node-broadcast').classList.remove('active');
+            document.getElementById('node-broadcast').classList.add('completed');
+
+            // Show reset button
+            instructions.classList.add('hidden');
+            resetBtn.style.display = 'flex';
+
+            currentPhase = 3;
+            isAnimating = false;
+        }
+
+        function positionConnector(id, x1, y1, x2, y2) {
+            const connector = document.getElementById(id);
+            const length = Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
+            const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+
+            connector.style.width = length + 'px';
+            connector.style.height = '2px';
+            connector.style.left = x1 + 'px';
+            connector.style.top = y1 + 'px';
+            connector.style.transform = `rotate(${angle}deg)`;
+            connector.style.transformOrigin = '0 0';
+        }
+
+        async function animatePacket(id, startPos, endPos) {
+            const packet = document.getElementById(id);
+
+            // Set start position
+            Object.assign(packet.style, startPos);
+            packet.style.transform = 'translate(-50%, -50%) scale(0.9)';
+            packet.style.opacity = '0';
+
+            await sleep(50);
+
+            packet.style.opacity = '1';
+            packet.style.transform = 'translate(-50%, -50%) scale(1)';
+
+            await sleep(100);
+
+            // Animate to end position
+            Object.assign(packet.style, endPos);
+
+            await sleep(600);
+        }
+
+        async function animateNeuralNetwork() {
+            const nodes = document.querySelectorAll('.neural-node');
+
+            for (const node of nodes) {
+                node.classList.add('active');
+                await sleep(100);
+            }
+
+            await sleep(500);
+
+            for (const node of nodes) {
+                node.classList.remove('active');
+            }
+        }
+
+        async function animateTicket(id, delay = 0) {
+            await sleep(delay);
+            const ticket = document.getElementById(id);
+
+            // Start small
+            ticket.style.transform = 'scale(0.8)';
+
+            await sleep(50);
+            ticket.style.opacity = '1';
+            ticket.style.transform = 'scale(1)';
+        }
+
+        async function resetAnimation() {
+            // Hide all packets and tickets
+            document.querySelectorAll('.data-packet, .ticket').forEach(el => {
+                el.style.opacity = '0';
+            });
+
+            // Hide connectors
+            document.querySelectorAll('.ticket-connector').forEach(c => {
+                c.classList.remove('show');
+            });
+
+            // Reset CSV rows
+            document.querySelectorAll('.csv-row').forEach(row => {
+                row.classList.remove('show');
+            });
+
+            // Reset nodes
+            document.querySelectorAll('.node').forEach(node => {
+                node.classList.remove('active', 'completed');
+            });
+
+            document.getElementById('node-ai').classList.add('disabled');
+            document.getElementById('node-broadcast').classList.add('disabled');
+
+            // Reset broadcast ring
+            document.querySelector('.broadcast-ring').classList.remove('active');
+
+            // Reset UI
+            instructions.classList.remove('hidden');
+            resetBtn.style.display = 'none';
+
+            currentPhase = 0;
+            await sleep(500);
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    </script>
+</body>
+</html>
